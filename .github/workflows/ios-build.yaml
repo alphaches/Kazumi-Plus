@@ -1,0 +1,56 @@
+name: "build-ios-ipa"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit SHA to build'
+        required: false
+        default: 'main'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: "Build unsigned iOS IPA"
+    runs-on: "macos-latest"
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref_name }}
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Install native build tools
+        run: brew install cmake ninja
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package IPA
+        run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*//' | cut -d+ -f1)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          rm -rf Payload
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          find Payload/Runner.app -name "*.framework" -maxdepth 3 -type d -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \; || true
+          zip -q -r "KazumiPlus-${VERSION}-ios-unsigned.ipa" Payload
+          ls -lh "KazumiPlus-${VERSION}-ios-unsigned.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KazumiPlus-ios-unsigned
+          path: KazumiPlus-*-ios-unsigned.ipa
+          if-no-files-found: error
