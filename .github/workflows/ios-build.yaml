@@ -31,8 +31,10 @@ jobs:
       - name: Get Flutter dependencies
         run: flutter pub get
 
-      - name: Install native build tools
-        run: brew install cmake ninja
+      - name: Check native build tools
+        run: |
+          cmake --version
+          ninja --version
 
       - name: Build iOS (no codesign)
         run: flutter build ios --release --no-codesign
