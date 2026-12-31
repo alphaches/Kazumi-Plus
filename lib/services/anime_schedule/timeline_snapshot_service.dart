@@ -33,8 +33,10 @@ class TimelineSnapshotService {
     Future<BangumiDataSnapshot?> Function()? reloadPlatforms,
     bool Function()? platformsFresh,
     Future<File> Function(String)? cacheFile,
+    bool loadSupplements = true,
     DateTime Function() now = DateTime.now,
-  }) : _loadCalendar = loadCalendar,
+  }) : _loadSupplements = loadSupplements,
+       _loadCalendar = loadCalendar,
        _loadPlatforms = loadPlatforms,
        _loadLabels = loadLabels,
        _fallbackLabel = fallbackLabel,
@@ -60,6 +62,9 @@ class TimelineSnapshotService {
     loadLabelCache: EpisodeLabelService.instance.ensureLoaded,
     platformsFresh: () => BangumiDataService.instance.isFresh,
     cacheFile: _file,
+    // 时间表只依赖 Bangumi 日历：分集标题与平台排期（bangumi-data）
+    // 会在打开时间表时产生大量并发请求并阻塞首屏，故生产环境不再加载。
+    loadSupplements: false,
   );
 
   final Future<List<List<BangumiItem>>> Function(DateTime) _loadCalendar;
@@ -76,6 +81,7 @@ class TimelineSnapshotService {
   final Future<BangumiDataSnapshot?> Function()? _reloadPlatforms;
   final bool Function()? _platformsFresh;
   final Future<File> Function(String)? _cacheFile;
+  final bool _loadSupplements;
   final DateTime Function() _now;
   final _snapshots = <String, TimelineSnapshot>{};
   final _restoring = <String, Future<TimelineSnapshot?>>{};
@@ -208,7 +214,7 @@ class TimelineSnapshotService {
       forceLog: true,
     );
     try {
-      final platformFuture = current
+      final platformFuture = current && _loadSupplements
           ? _platformsOrNull(force)
           : Future<BangumiDataSnapshot?>.value();
       final unavailable = <int>{};
@@ -220,7 +226,7 @@ class TimelineSnapshotService {
         if (calendar.length != 7) {
           throw const FormatException('Calendar must contain seven days');
         }
-        if (!current) return calendar;
+        if (!current || !_loadSupplements) return calendar;
         if (_loadLabelCache != null) {
           try {
             await _loadLabelCache();
@@ -284,6 +290,7 @@ class TimelineSnapshotService {
         platformsAvailable:
             !current ||
             !hasItems ||
+            !_loadSupplements ||
             (platform != null && (_platformsFresh?.call() ?? true)),
       );
       final previous = _snapshots[key];

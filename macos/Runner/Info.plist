@@ -6,7 +6,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.azlmz-del.kazumiplus.navigation</string>
+			<string>com.alphaches.kazumi.timeline.navigation</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>kazumi</string>

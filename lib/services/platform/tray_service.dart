@@ -19,13 +19,13 @@ class TrayService {
     _iconSet = true;
 
     if (!Platform.isLinux) {
-      await trayManager.setToolTip('Kazumi Plus');
+      await trayManager.setToolTip('Kazumi Timeline');
     }
 
     Menu trayMenu = Menu(items: [
       MenuItem(key: 'show_window', label: '显示窗口'),
       MenuItem.separator(),
-      MenuItem(key: 'exit', label: '退出 Kazumi Plus')
+      MenuItem(key: 'exit', label: '退出 Kazumi Timeline')
     ]);
     await trayManager.setContextMenu(trayMenu);
   }

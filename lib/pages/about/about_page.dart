@@ -117,7 +117,7 @@ class _ProjectHeader extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              'Kazumi Plus',
+              'Kazumi Timeline',
               style: theme.textTheme.displayMedium?.copyWith(
                 color: colors.primary,
                 fontWeight: FontWeight.w600,
@@ -133,7 +133,7 @@ class _ProjectHeader extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            '基于 Predidit/Kazumi 的自用魔改版',
+            '基于 Predidit/Kazumi 与 AzlmZ-del/Kazumi-Plus 的自用魔改版',
             style: theme.textTheme.bodyLarge,
           ),
           const SizedBox(height: 20),

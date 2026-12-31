@@ -80,6 +80,7 @@ class _Fixture {
   late final snapshots = TimelineSnapshotService(
     now: () => now,
     source: () => 'test',
+    loadSupplements: false,
     loadCalendar: (season) {
       calendarCalls++;
       return calendar(season);
@@ -165,31 +166,23 @@ void main() {
     expect(fixture.calendarCalls, 2);
   });
 
-  testWidgets('fresh installation keeps loading until every chapter is ready', (
+  testWidgets('page opens as soon as the calendar is ready without chapter requests', (
     tester,
   ) async {
     final fixture = _Fixture();
-    final responses = <int, Completer<Map<String, String>?>>{};
     fixture.calendar = (_) async => fixture.days([1, 2]);
-    fixture.labels = (id) => (responses[id] = Completer()).future;
-    fixture.fallback = (id, _) => '第 $id 话 · 已准备';
     await _mount(tester, fixture);
 
     expect(find.byType(LoadingIndicator), findsOneWidget);
     expect(find.text('番剧1'), findsNothing);
-    expect(fixture.labelCalls, [1, 2]);
-    responses[1]!.complete({});
-    await tester.pump();
-    expect(find.byType(LoadingIndicator), findsOneWidget);
-    expect(find.text('番剧1'), findsNothing);
-    responses[2]!.complete({});
     await tester.pumpAndSettle();
 
     expect(find.byType(LoadingIndicator), findsNothing);
     expect(find.text('番剧1'), findsOneWidget);
     expect(find.text('番剧2'), findsOneWidget);
-    expect(find.text('第 1 话 · 已准备'), findsOneWidget);
-    expect(find.text('第 2 话 · 已准备'), findsOneWidget);
+    // 更新话数直接由首播日期推算，不再等待分集标题接口。
+    expect(find.text('更新至第 1 话'), findsNWidgets(2));
+    expect(fixture.labelCalls, isEmpty);
     expect(fixture.calendarCalls, 1);
     expect(tester.takeException(), isNull);
   });
@@ -244,7 +237,7 @@ void main() {
     await warmUp;
     expect(find.text('番剧1'), findsOneWidget);
     expect(fixture.calendarCalls, 1);
-    expect(fixture.labelCalls, [1]);
+    expect(fixture.labelCalls, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -314,7 +307,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('failed supplements retain the list without diagnostic UI', (
+  testWidgets('missing supplements never block or fail the calendar list', (
     tester,
   ) async {
     final fixture = _Fixture();
@@ -326,28 +319,10 @@ void main() {
     expect(find.text('番剧1'), findsOneWidget);
     expect(find.textContaining('暂时无法获取'), findsNothing);
     expect(find.text('重试'), findsNothing);
-    expect(find.text('本集信息待公布'), findsOneWidget);
-    expect(find.text('平台时间未确认'), findsOneWidget);
     expect(find.byType(BangumiMirrorErrorWidget), findsNothing);
-    expect(fixture.snapshots.cached(fixture.now), isNull);
+    expect(fixture.controller.snapshot!.complete, isTrue);
     expect(tester.takeException(), isNull);
   });
-
-  testWidgets(
-    'confirmed empty supplements show unpublished rather than failure',
-    (tester) async {
-      final fixture = _Fixture();
-      await _mount(tester, fixture);
-      await tester.pumpAndSettle();
-
-      expect(find.text('番剧1'), findsOneWidget);
-      expect(find.text('本集信息待公布'), findsOneWidget);
-      expect(find.text('平台时间未确认'), findsOneWidget);
-      expect(find.textContaining('暂时无法获取'), findsNothing);
-      expect(fixture.controller.snapshot!.complete, isTrue);
-      expect(tester.takeException(), isNull);
-    },
-  );
 
   testWidgets('valid empty calendar shows the empty state without an error', (
     tester,
@@ -408,12 +383,12 @@ void main() {
     'late completion after disposal never updates the disposed page',
     (tester) async {
       final fixture = _Fixture();
-      final response = Completer<Map<String, String>?>();
-      fixture.labels = (_) => response.future;
+      final response = Completer<List<List<BangumiItem>>>();
+      fixture.calendar = (_) => response.future;
       await _mount(tester, fixture);
       expect(find.byType(LoadingIndicator), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
-      response.complete({});
+      response.complete(fixture.days());
       await tester.pump();
       await tester.pump();
 

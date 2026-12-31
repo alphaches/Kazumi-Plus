@@ -8,7 +8,7 @@ import 'package:kazumi/services/logging/logger.dart';
 import 'package:path/path.dart' as p;
 
 const _updaterName = 'kazumi_update.exe';
-const _sessionPrefix = 'kazumi-plus-updater-';
+const _sessionPrefix = 'kazumi-timeline-updater-';
 
 /// Returns an error message if the update cannot be started.
 Future<String?> prepareWindowsPortableUpdate(String zip) async {

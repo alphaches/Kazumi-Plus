@@ -37,7 +37,7 @@ void main() {
       expect(icon, endsWith('assets/images/logo/logo_rounded.png'));
     }
     if (!Platform.isLinux) {
-      expect(calls[1].arguments['toolTip'], 'Kazumi Plus');
+      expect(calls[1].arguments['toolTip'], 'Kazumi Timeline');
     }
     await TrayService.dispose();
     expect(calls.last.method, 'destroy');
@@ -73,7 +73,7 @@ void main() {
   testWidgets('exit selection returns remembered choice', (tester) async {
     ExitDialogResult? result;
     await open(tester, (value) => result = value);
-    await tester.tap(find.text('退出 Kazumi Plus'));
+    await tester.tap(find.text('退出 Kazumi Timeline'));
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(FilledButton));

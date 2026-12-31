@@ -17,10 +17,10 @@ class TsSegmentInputStreamTest(unittest.TestCase):
     def test_production_stream(self):
         with tempfile.TemporaryDirectory(prefix='kazumi-ts-stream-') as directory:
             subprocess.run([JAVAC, '-encoding', 'UTF-8', '-d', directory,
-                str(ROOT / 'android/app/src/main/kotlin/com/example/kazumi/TsSegmentInputStream.java'),
+                str(ROOT / 'android/app/src/main/kotlin/com/alphaches/kazumi/timeline/TsSegmentInputStream.java'),
                 str(ROOT / 'test/TsSegmentInputStreamTest.java')], check=True, cwd=ROOT)
             subprocess.run([JAVA, '-cp', directory,
-                'com.example.kazumi.TsSegmentInputStreamTest'], check=True, cwd=ROOT)
+                'com.alphaches.kazumi.timeline.TsSegmentInputStreamTest'], check=True, cwd=ROOT)
 
 
 if __name__ == '__main__':

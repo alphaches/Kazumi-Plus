@@ -5,6 +5,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_modular/flutter_modular.dart';
 
 import 'package:kazumi/bean/appbar/sys_app_bar.dart';
+import 'package:kazumi/bean/card/bangumi_timeline_card.dart';
 import 'package:kazumi/bean/dialog/adaptive_bottom_sheet.dart';
 import 'package:kazumi/bean/dialog/material_bottom_sheet.dart';
 import 'package:kazumi/bean/widget/bangumi_mirror_error_widget.dart';
@@ -15,13 +16,11 @@ import 'package:kazumi/bean/widget/split_list_row.dart';
 import 'package:kazumi/bean/widget/state_presentation.dart';
 import 'package:kazumi/modules/bangumi/timeline_snapshot.dart';
 import 'package:kazumi/modules/bangumi/bangumi_item.dart';
-import 'package:kazumi/pages/timeline/platform_sheet.dart';
-import 'package:kazumi/pages/timeline/timeline_agenda.dart';
 import 'package:kazumi/pages/timeline/timeline_controller.dart';
-import 'package:kazumi/pages/timeline/timeline_week_schedule.dart';
-import 'package:kazumi/services/anime_schedule/episode_label_service.dart';
+import 'package:kazumi/pages/timeline/timeline_episode_progress.dart';
 import 'package:kazumi/services/storage/storage.dart';
 import 'package:kazumi/utils/anime_season.dart';
+import 'package:kazumi/utils/device.dart';
 
 part 'timeline_options.dart';
 part 'timeline_week_selector.dart';
@@ -35,38 +34,27 @@ class TimelinePage extends StatefulWidget {
   State<TimelinePage> createState() => _TimelinePageState();
 }
 
-class _TimelinePageState extends State<TimelinePage>
-    with WidgetsBindingObserver {
+class _TimelinePageState extends State<TimelinePage> {
   TimelineController get _controller => widget.controller;
   late final bool _showRating;
+  // 切换季度后让各天列表回到顶部。
+  PageStorageBucket _dayOffsets = PageStorageBucket();
 
   bool _contentLoading = true;
   int _loadGeneration = 0;
   TimelineSnapshot? _published;
-  DateTime? _observedDay;
-
-  late final _week = TimelineWeekSchedule(
-    selectedSeason: () => _controller.selectedDate,
-    buildWeek: (_) => const {},
-  );
 
   @override
   void initState() {
     super.initState();
-    _week.start();
-    _observedDay = _week.today;
-    _week.addListener(_onWeekChanged);
-    WidgetsBinding.instance.addObserver(this);
-    _controller.snapshots.revision.addListener(_onSnapshotChanged);
     _showRating = GStorage.getSetting(SettingsKeys.showRating);
+    _controller.snapshots.revision.addListener(_onSnapshotChanged);
     unawaited(_prepareContent());
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _controller.snapshots.revision.removeListener(_onSnapshotChanged);
-    _week.dispose();
     super.dispose();
   }
 
@@ -107,25 +95,12 @@ class _TimelinePageState extends State<TimelinePage>
     setState(() => _published = snapshot);
   }
 
-  void _onWeekChanged() {
-    if (!mounted || _observedDay == _week.today) return;
-    _observedDay = _week.today;
-    unawaited(_prepareContent(date: _controller.selectedDate));
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_contentLoading && mounted) {
-      unawaited(_prepareContent());
-    }
-  }
-
   String _seasonLabel(DateTime date) {
     return '${date.year}年${getSeasonStringByMonth(date.month)}季';
   }
 
   void _showSeasonBottomSheet(BuildContext context) {
-    final now = _week.today;
+    final now = DateTime.now();
     final years = List.generate(20, (i) => now.year - i);
     showAdaptiveBottomSheet<void>(
       context: context,
@@ -134,7 +109,7 @@ class _TimelinePageState extends State<TimelinePage>
       builder: (context) => Column(
         children: [
           MaterialBottomSheetHeader(
-            title: '放送季度',
+            title: '选择季度',
             description: '正在查看 ${_seasonLabel(_controller.selectedDate)}',
             onClose: () => Navigator.of(context).pop(),
           ),
@@ -199,8 +174,8 @@ class _TimelinePageState extends State<TimelinePage>
       onPressed: !date.isAfter(now)
           ? () {
               Navigator.of(context).pop();
-              // Refetch the schedule after switching seasons; only switching back
-              // to the current season actually issues a request.
+              // 切换季度后重新获取；只有切回当前季度才会真正发请求。
+              _dayOffsets = PageStorageBucket();
               _prepareContent(date: date);
             }
           : null,
@@ -222,7 +197,7 @@ class _TimelinePageState extends State<TimelinePage>
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 7,
-      initialIndex: _week.today.weekday - 1,
+      initialIndex: DateTime.now().weekday - 1,
       animationDuration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : null,
@@ -253,12 +228,12 @@ class _TimelinePageState extends State<TimelinePage>
             final loading = _controller.isLoading || _contentLoading;
             final failed = _controller.isTimeOut;
             final watchingIds = _controller.loadWatchingBangumiIds();
-            // Collected (any type) drives the card border highlight and is
-            // unrelated to the "watching only" filter.
-            final collectedIds = _controller.loadCollectedBangumiIds();
             final calendar = _controller.filterCalendar(watchingIds);
-            final today = _week.today;
-            final currentSeason = _week.isCurrentSeason;
+            final today = DateTime.now();
+            final currentSeason = isSameSeason(
+              _controller.selectedDate,
+              today,
+            );
             final seasonHeader = narrowPortrait
                 ? null
                 : _buildSeasonHeader(
@@ -266,25 +241,72 @@ class _TimelinePageState extends State<TimelinePage>
                     loading: loading,
                     compact: constraints.maxHeight < 500,
                   );
-            // With the toolbar squeezed to 50, only 8 remains below the button;
-            // adding 4 top padding here keeps "button bottom edge -> week bar"
-            // at 12, consistent with the card spacing.
             final weekHeight = _TimelineWeekSelector.heightFor(scaler) + 16;
-            final weekSelector = Padding(
-              padding: EdgeInsets.fromLTRB(inset, 4, inset, 12),
-              child: _TimelineWeekSelector(
-                counts: calendar.map((day) => day.length).toList(),
-                todayIndex: currentSeason ? today.weekday - 1 : null,
-                isLoading: loading || failed,
+            final weekSelector = SafeArea(
+              top: false,
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, 16),
+                child: _TimelineWeekSelector(
+                  counts: calendar.map((day) => day.length).toList(),
+                  todayIndex: currentSeason ? today.weekday - 1 : null,
+                  isLoading: loading || failed,
+                ),
               ),
+            );
+            final snapshot = _published;
+            final content = SafeArea(
+              top: false,
+              child: loading && calendar.every((day) => day.isEmpty)
+                  ? _buildLoading(constraints.maxHeight)
+                  : failed
+                  ? CustomScrollView(
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.all(24),
+                          sliver: SliverToBoxAdapter(
+                            child: BangumiMirrorErrorWidget(
+                              onRetry: () =>
+                                  _prepareContent(reloadCalendar: true),
+                              onSettingsReturned: () {
+                                if (mounted) {
+                                  unawaited(
+                                    _prepareContent(reloadCalendar: true),
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : PageStorage(
+                      bucket: _dayOffsets,
+                      child: TabBarView(
+                        children: [
+                          for (var day = 0; day < 7; day++)
+                            _buildDay(
+                              context,
+                              day: day,
+                              items: calendar[day],
+                              watchingIds: watchingIds,
+                              columns: columns,
+                              inset: inset,
+                              compact: narrowPortrait,
+                              snapshot: snapshot,
+                            ),
+                        ],
+                      ),
+                    ),
             );
             return Scaffold(
               appBar: SysAppBar(
                 needTopOffset: false,
-                // Button height 34, toolbar height 50 -> 8 above and below.
-                // This padding sets both the space above the button and the
-                // distance from the button to the week bar.
-                toolbarHeight: 50,
+                toolbarHeight: 72,
+                notificationPredicate: narrowPortrait
+                    ? (notification) =>
+                          notification.metrics.axis == Axis.vertical
+                    : defaultScrollNotificationPredicate,
                 title: narrowPortrait
                     ? _buildSeasonPicker(
                         context,
@@ -299,7 +321,9 @@ class _TimelinePageState extends State<TimelinePage>
                       ),
                 actions: [
                   Padding(
-                    padding: const EdgeInsets.only(right: 12),
+                    padding: EdgeInsets.only(
+                      right: narrowPortrait ? (isDesktop() ? 8 : inset) : 12,
+                    ),
                     child: _TimelineOptionsButton(
                       availableWidth: constraints.maxWidth,
                       sort: _controller.sort,
@@ -308,79 +332,67 @@ class _TimelinePageState extends State<TimelinePage>
                     ),
                   ),
                 ],
+                bottom: narrowPortrait
+                    ? PreferredSize(
+                        preferredSize: Size.fromHeight(weekHeight),
+                        child: weekSelector,
+                      )
+                    : null,
               ),
-              body: SafeArea(
-                top: false,
-                child: LayoutBuilder(
-                  builder: (context, viewport) => NestedScrollView(
-                    // Keep the outer viewport clamped and unstretched so tabs stay fixed.
-                    physics: const ClampingScrollPhysics(),
-                    scrollBehavior: ScrollConfiguration.of(
-                      context,
-                    ).copyWith(overscroll: false, scrollbars: false),
-                    headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                      if (seasonHeader != null)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(inset, 8, inset, 20),
-                            child: seasonHeader,
-                          ),
-                        ),
-                      SliverOverlapAbsorber(
-                        handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                          context,
-                        ),
-                        sliver: SliverPersistentHeader(
-                          pinned: true,
-                          delegate: _WeekHeaderDelegate(
-                            height: weekHeight,
-                            color: theme.scaffoldBackgroundColor,
-                            child: weekSelector,
-                          ),
-                        ),
+              body: narrowPortrait
+                  ? content
+                  : NestedScrollView(
+                      key: ObjectKey(_dayOffsets),
+                      // 保持外层视口夹紧、不拉伸，让星期栏固定。
+                      physics: const ClampingScrollPhysics(),
+                      scrollBehavior: ScrollConfiguration.of(context).copyWith(
+                        overscroll: false,
+                        scrollbars: false,
                       ),
-                    ],
-                    body: loading
-                        ? _buildLoading(viewport.maxHeight, weekHeight)
-                        : failed
-                        ? _TimelineScrollView(
-                            slivers: [
-                              SliverPadding(
-                                padding: const EdgeInsets.all(24),
-                                sliver: SliverToBoxAdapter(
-                                  child: BangumiMirrorErrorWidget(
-                                    onRetry: () =>
-                                        _prepareContent(reloadCalendar: true),
-                                    onSettingsReturned: () {
-                                      if (mounted) {
-                                        unawaited(
-                                          _prepareContent(reloadCalendar: true),
-                                        );
-                                      }
-                                    },
-                                  ),
-                                ),
+                      headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                        SliverToBoxAdapter(
+                          child: SafeArea(
+                            top: false,
+                            bottom: false,
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                inset,
+                                8,
+                                inset,
+                                20,
                               ),
-                            ],
-                          )
-                        : TabBarView(
-                            children: [
-                              for (var day = 0; day < 7; day++)
-                                _buildDay(
-                                  context,
-                                  day: day,
-                                  items: calendar[day],
-                                  watchingIds: watchingIds,
-                                  collectedIds: collectedIds,
-                                  columns: columns,
-                                  inset: inset,
-                                  compact: narrowPortrait,
-                                ),
-                            ],
+                              child: seasonHeader,
+                            ),
                           ),
-                  ),
-                ),
-              ),
+                        ),
+                        SliverOverlapAbsorber(
+                          handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                            context,
+                          ),
+                          sliver: SliverLayoutBuilder(
+                            builder: (context, viewport) {
+                              final docked =
+                                  viewport.remainingPaintExtent >
+                                  viewport.viewportMainAxisExtent - 1;
+                              return SliverPersistentHeader(
+                                pinned: true,
+                                delegate: _WeekHeaderDelegate(
+                                  height: weekHeight,
+                                  color: docked
+                                      ? theme.colorScheme.surfaceContainer
+                                      : theme.scaffoldBackgroundColor,
+                                  child: weekSelector,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                      body: Padding(
+                        padding: EdgeInsets.only(top: weekHeight),
+                        child: content,
+                      ),
+                    ),
             );
           },
         );
@@ -388,20 +400,17 @@ class _TimelinePageState extends State<TimelinePage>
     );
   }
 
-  Widget _buildLoading(double viewportHeight, double overlapHeight) {
+  Widget _buildLoading(double viewportHeight) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Center loading in the full viewport, including the scroll headers.
-        final contentHeight = (constraints.maxHeight - overlapHeight).clamp(
-          0.0,
-          double.infinity,
-        );
+        // 在包含滚动头部在内的整个视口中居中加载指示器。
+        final contentHeight = constraints.maxHeight;
         final headerHeight = viewportHeight - contentHeight;
         final bottomInset = headerHeight.clamp(
           0.0,
           (contentHeight - 48).clamp(0.0, double.infinity),
         );
-        return _TimelineScrollView(
+        return CustomScrollView(
           slivers: [
             SliverFillRemaining(
               hasScrollBody: false,
@@ -426,10 +435,8 @@ class _TimelinePageState extends State<TimelinePage>
     final colors = theme.colorScheme;
     final label = _seasonLabel(_controller.selectedDate);
     final style = inAppBar
-        ? theme.textTheme.titleMedium
-        : compact || MediaQuery.textScalerOf(context).scale(16) > 24
-        ? theme.textTheme.titleLarge
-        : theme.textTheme.headlineMedium;
+        ? theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)
+        : theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w500);
     return Semantics(
       label: '切换放送季度，$label',
       button: true,
@@ -442,9 +449,7 @@ class _TimelinePageState extends State<TimelinePage>
           onTap: loading ? null : () => _showSeasonBottomSheet(context),
           borderRadius: BorderRadius.circular(20),
           child: Padding(
-            // Zero vertical padding: the overall height comes from the text line
-            // height (about 34), aligning with the "popularity first" button on the right.
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -453,21 +458,18 @@ class _TimelinePageState extends State<TimelinePage>
                     label,
                     maxLines: inAppBar ? 1 : null,
                     overflow: inAppBar ? TextOverflow.ellipsis : null,
-                    style: style?.copyWith(
-                      color: colors.onSurface,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: style?.copyWith(color: colors.onSurface),
                   ),
                 ),
-                SizedBox(width: inAppBar ? 2 : 6),
+                SizedBox(width: inAppBar ? 4 : 12),
                 if (inAppBar)
-                  const Icon(Icons.expand_more_rounded, size: 18)
+                  const Icon(Icons.expand_more_rounded)
                 else
                   CircleAvatar(
-                    radius: 13,
+                    radius: 18,
                     backgroundColor: colors.secondaryContainer,
                     foregroundColor: colors.onSecondaryContainer,
-                    child: const Icon(Icons.expand_more_rounded, size: 18),
+                    child: const Icon(Icons.expand_more_rounded, size: 24),
                   ),
               ],
             ),
@@ -489,7 +491,7 @@ class _TimelinePageState extends State<TimelinePage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSeasonPicker(context, loading: loading, compact: compact),
+        _buildSeasonPicker(context, loading: loading),
         if (!compact)
           Text(
             loading ? '正在加载放送时间表…' : '$startMonth — ${startMonth + 2} 月 · 每周放送',
@@ -506,48 +508,22 @@ class _TimelinePageState extends State<TimelinePage>
     required int day,
     required List<BangumiItem> items,
     required Set<int> watchingIds,
-    required Set<int> collectedIds,
     required int columns,
     required double inset,
     required bool compact,
+    required TimelineSnapshot? snapshot,
   }) {
-    final snapshot = _published;
-    final showSchedule =
-        snapshot != null &&
-        snapshot.isToday(_week.today) &&
-        isSameSeason(snapshot.season, _week.today);
-    final publishedDate = snapshot?.preparedAt;
-    final monday = publishedDate == null
-        ? null
-        : DateTime(
-            publishedDate.year,
-            publishedDate.month,
-            publishedDate.day - publishedDate.weekday + 1,
-          );
-    final entries = items.map((item) {
-      final schedule = showSchedule && monday != null
-          ? TimelineWeekSchedule.lookup(snapshot.week, monday, item.id, day)
-          : null;
-      final episodeLabel = showSchedule
-          ? EpisodeLabelService.resolveLabel(
-              snapshot.labels[item.id],
-              schedule?.airTime,
-              snapshot.fallbackLabels[item.id],
-            )
-          : null;
-      return AgendaEntry(
-        item: item,
-        schedule: schedule,
-        episodeLabel: episodeLabel,
-      );
-    }).toList();
-    final groups = groupAgenda(entries);
+    final cardHeight = BangumiTimelineCard.heightFor(
+      MediaQuery.textScalerOf(context),
+      compact: compact,
+    );
     final rawCalendar = _controller.bangumiCalendar;
     final filteredOut = day < rawCalendar.length && rawCalendar[day].isNotEmpty;
-    return _TimelineScrollView(
+    final preparedAt = snapshot?.preparedAt;
+    return CustomScrollView(
       key: PageStorageKey('timeline-day-$day'),
       slivers: [
-        if (groups.isEmpty)
+        if (items.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Padding(
@@ -569,38 +545,37 @@ class _TimelinePageState extends State<TimelinePage>
           )
         else
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(inset, 0, 0, 12),
-            sliver: AgendaSliver(
-              groups: groups,
-              showRating: _showRating,
-              collectedIds: collectedIds,
-              compact: compact,
-              onTap: (item) => context.pushNamed('/info/', arguments: item),
-              onPlatforms: (entry) => showPlatformSheet(
-                context: context,
-                item: entry.item,
-                schedule: entry.schedule,
+            padding: EdgeInsets.fromLTRB(inset, 0, inset, 24),
+            sliver: SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                mainAxisExtent: cardHeight,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final item = items[index];
+                  final progress = preparedAt == null
+                      ? null
+                      : TimelineEpisodeProgress.forItem(
+                          item,
+                          now: preparedAt,
+                        );
+                  return BangumiTimelineCard(
+                    bangumiItem: item,
+                    showRating: _showRating,
+                    isWatching: watchingIds.contains(item.id),
+                    compact: compact,
+                    latestEpisode: progress?.latestEpisode,
+                    episodeHint: progress?.hint,
+                    onTap: () => context.pushNamed('/info/', arguments: item),
+                  );
+                },
+                childCount: items.length,
               ),
             ),
           ),
-      ],
-    );
-  }
-}
-
-class _TimelineScrollView extends StatelessWidget {
-  const _TimelineScrollView({super.key, required this.slivers});
-
-  final List<Widget> slivers;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomScrollView(
-      slivers: [
-        SliverOverlapInjector(
-          handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-        ),
-        ...slivers,
       ],
     );
   }

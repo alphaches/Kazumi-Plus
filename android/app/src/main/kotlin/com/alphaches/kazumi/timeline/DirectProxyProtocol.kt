@@ -1,4 +1,4 @@
-package com.example.kazumi
+package com.alphaches.kazumi.timeline
 
 import java.io.IOException
 import java.io.InputStream

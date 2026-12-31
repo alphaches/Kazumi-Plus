@@ -1,4 +1,4 @@
-package com.example.kazumi
+package com.alphaches.kazumi.timeline
 
 import android.content.ContentValues
 import android.content.Context

@@ -74,7 +74,7 @@ class _UpdateAvailableDialogState extends State<UpdateAvailableDialog> {
               if (_type.installsInPlace)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
-                  child: Text('下载完成后，Kazumi Plus 将自动更新并重新启动。'),
+                  child: Text('下载完成后，Kazumi Timeline 将自动更新并重新启动。'),
                 ),
             ],
             if (widget.onDisableAutoUpdateChanged != null) ...[

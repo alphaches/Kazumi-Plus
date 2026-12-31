@@ -27,11 +27,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "FileDescription", "Kazumi Plus Updater" "\0"
+            VALUE "FileDescription", "Kazumi Timeline Updater" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "kazumi_update" "\0"
             VALUE "OriginalFilename", "kazumi_update.exe" "\0"
-            VALUE "ProductName", "Kazumi Plus" "\0"
+            VALUE "ProductName", "Kazumi Timeline" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

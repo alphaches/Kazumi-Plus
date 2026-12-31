@@ -1,4 +1,4 @@
-package com.example.kazumi;
+package com.alphaches.kazumi.timeline;
 
 import androidx.media3.common.C;
 import androidx.media3.common.DataReader;

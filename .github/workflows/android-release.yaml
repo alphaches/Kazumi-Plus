@@ -171,7 +171,7 @@
           - name: Package APK
             run: |
               cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
-                "KazumiPlus-${{ steps.tag.outputs.tag }}-android-arm64-v8a.apk"
+                "KazumiTimeline-${{ steps.tag.outputs.tag }}-android-arm64-v8a.apk"
             shell: bash
 
           - name: Remove signing material
@@ -182,8 +182,8 @@
           - name: Upload APK
             uses: actions/upload-artifact@v4
             with:
-              name: KazumiPlus-${{ steps.tag.outputs.tag }}-android-arm64-v8a
-              path: KazumiPlus-${{ steps.tag.outputs.tag }}-android-arm64-v8a.apk
+              name: KazumiTimeline-${{ steps.tag.outputs.tag }}-android-arm64-v8a
+              path: KazumiTimeline-${{ steps.tag.outputs.tag }}-android-arm64-v8a.apk
               if-no-files-found: error
 
       build-windows:
@@ -258,7 +258,7 @@
             shell: pwsh
             env:
               RELEASE_TAG: ${{ steps.tag.outputs.tag }}
-            run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "KazumiPlus-$env:RELEASE_TAG-windows.zip"
+            run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "KazumiTimeline-$env:RELEASE_TAG-windows.zip"
 
           # msix:create 要在工程目录里跑（读 pubspec 的 msix_config），
           # 但不允许它再编一次 Flutter，所以把已有产物和依赖解析结果拷进暂存目录，
@@ -288,7 +288,7 @@
               --version "$env:RELEASE_TAG.0"
               --architecture x64
               --output-path artifacts
-              --output-name "KazumiPlus-$env:RELEASE_TAG-windows"
+              --output-name "KazumiTimeline-$env:RELEASE_TAG-windows"
 
           # 把 MSIX 挪回工作区根目录，两个资产的 artifact 内部路径才是平的，
           # publish 侧下载后可直接用 release-assets/* 通配。
@@ -301,10 +301,10 @@
           - name: Upload Windows packages
             uses: actions/upload-artifact@v4
             with:
-              name: KazumiPlus-${{ steps.tag.outputs.tag }}-windows
+              name: KazumiTimeline-${{ steps.tag.outputs.tag }}-windows
               path: |
-                KazumiPlus-${{ steps.tag.outputs.tag }}-windows.zip
-                KazumiPlus-${{ steps.tag.outputs.tag }}-windows.msix
+                KazumiTimeline-${{ steps.tag.outputs.tag }}-windows.zip
+                KazumiTimeline-${{ steps.tag.outputs.tag }}-windows.msix
               if-no-files-found: error
 
       publish:
@@ -345,7 +345,7 @@
           - name: Download build outputs
             uses: actions/download-artifact@v4
             with:
-              pattern: KazumiPlus-${{ steps.tag.outputs.tag }}-*
+              pattern: KazumiTimeline-${{ steps.tag.outputs.tag }}-*
               path: release-assets
               merge-multiple: true
 
@@ -356,7 +356,7 @@
               RELEASE_TAG: ${{ steps.tag.outputs.tag }}
             run: |
               for suffix in android-arm64-v8a.apk windows.zip windows.msix; do
-                file="release-assets/KazumiPlus-$RELEASE_TAG-$suffix"
+                file="release-assets/KazumiTimeline-$RELEASE_TAG-$suffix"
                 if [ ! -f "$file" ]; then
                   echo "::error::Missing asset $(basename "$file")"
                   exit 1

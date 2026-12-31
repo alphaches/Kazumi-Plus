@@ -1,4 +1,4 @@
-package com.example.kazumi;
+package com.alphaches.kazumi.timeline;
 
 import java.io.BufferedInputStream;
 import java.io.EOFException;

@@ -47,12 +47,12 @@ jobs:
           mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
           find Payload/Runner.app -name "*.framework" -maxdepth 3 -type d -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \; || true
-          zip -q -r "KazumiPlus-${VERSION}-ios-unsigned.ipa" Payload
-          ls -lh "KazumiPlus-${VERSION}-ios-unsigned.ipa"
+          zip -q -r "KazumiTimeline-${VERSION}-ios-unsigned.ipa" Payload
+          ls -lh "KazumiTimeline-${VERSION}-ios-unsigned.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: KazumiPlus-ios-unsigned
-          path: KazumiPlus-*-ios-unsigned.ipa
+          name: KazumiTimeline-ios-unsigned
+          path: KazumiTimeline-*-ios-unsigned.ipa
           if-no-files-found: error

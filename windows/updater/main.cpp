@@ -16,7 +16,7 @@ namespace {
 constexpr DWORD kExitTimeoutMs = 60 * 1000;
 constexpr ULONGLONG kRetryTimeoutMs = 30 * 1000;
 constexpr DWORD kRetryIntervalMs = 250;
-constexpr wchar_t kAppExe[] = L"KazumiPlus.exe";
+constexpr wchar_t kAppExe[] = L"KazumiTimeline.exe";
 constexpr const wchar_t* kRequiredFiles[] = {
     kAppExe,
     L"flutter_windows.dll",
@@ -117,7 +117,7 @@ std::wstring Validate(const Args& args) {
     return L"更新目录无效。";
   }
   if (!IsFile(args.app_dir / kAppExe)) {
-    return L"安装目录中没有 KazumiPlus.exe。";
+    return L"安装目录中没有 KazumiTimeline.exe。";
   }
   for (const wchar_t* file : kRequiredFiles) {
     if (!IsFile(args.staging / file)) {
@@ -231,7 +231,7 @@ std::wstring SystemMessage(DWORD error) {
 }
 
 void ShowFailure(const std::wstring& message) {
-  ::MessageBoxW(nullptr, message.c_str(), L"Kazumi Plus 更新失败",
+  ::MessageBoxW(nullptr, message.c_str(), L"Kazumi Timeline 更新失败",
                 MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
 }
 
@@ -279,7 +279,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ wchar_t*,
   }
   const HANDLE app = ::OpenProcess(SYNCHRONIZE, FALSE, args.pid);
   if (app == nullptr) {
-    Reply(L"ERROR 无法等待 Kazumi Plus 退出。");
+    Reply(L"ERROR 无法等待 Kazumi Timeline 退出。");
     return 1;
   }
   const std::wstring error = Validate(args);
@@ -294,7 +294,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ wchar_t*,
   ::CloseHandle(app);
   if (wait != WAIT_OBJECT_0) {
     RemoveTree(args.staging, 0);
-    ShowFailure(L"等待 Kazumi Plus 退出超时，更新已取消。");
+    ShowFailure(L"等待 Kazumi Timeline 退出超时，更新已取消。");
     return 1;
   }
   return Swap(args);

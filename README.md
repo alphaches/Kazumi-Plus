@@ -1,6 +1,6 @@
 <div align=center>
 
-<h1>Kazumi Plus</h1>
+<h1>Kazumi Timeline</h1>
 
 <img src="assets/images/logo/logo_rounded.png" width=200></img>
 
@@ -21,8 +21,8 @@
 时间表、下载、跨设备同步、DLNA 投屏和 Syncplay 一起看等功能。
 这个仓库在上游基础上继续修改规则、网络、同步、下载及界面，按个人需求维护。
 
-应用显示名是 **Kazumi Plus**。Android 的 `applicationId` 为 `com.patch.kazumi`，
-与官方版 `com.predidit.kazumi` 不冲突，**Android 上可以与官方版同时安装**。
+应用显示名是 **Kazumi Timeline**。Android 的 `applicationId` 为 `com.alphaches.kazumi.timeline`，
+与官方版 `com.predidit.kazumi` 及现有 Kazumi Plus 的 `com.patch.kazumi` 均不冲突，**Android 上可与两者同时安装**。
 
 配套的规则仓库在 [**AzlmZ-del/Kazumi-Plus-Rules**](https://github.com/AzlmZ-del/Kazumi-Plus-Rules)。
 
@@ -38,10 +38,10 @@
 | **规则登录与播放接口** | 规则可声明登录流程，本地保存凭据并缓存、复用登录令牌；可通过播放接口解析视频直链 |
 | **详情页增强** | 剧集页签、已播出/未播出区分、剧集简介内联展开、独立剧集讨论页和内部浏览器 |
 | **Bangumi** | R18 条目搜索、无中文名条目可选保留；部分评论请求在镜像失败时回退官方 ECH 通道，有权限要求的内容仍需有效账号授权 |
-| **时间表增强** | 按放送时刻分组，显示平台档期与剧集标签；平台链接可在内部浏览器或系统浏览器中打开 |
+| **时间表增强** | 采用原版 Kazumi 的网格卡片布局，仅加载日历即可打开；根据首播日期与总话数直接推算并在卡片上显示「更新至第 N 话」，不再阻塞等待分集标题与平台排期请求 |
 | **下载增强** | 下载线路选择、从已有记录继续添加剧集；Android 可将已下载的本地 HLS 重封装为 MP4，并保留独立的弹幕缓存文件 |
 | **同步与备份** | 扩展 Bangumi Token / 网页会话登录与追番冲突处理；WebDAV 可选同步历史、收藏、弹幕屏蔽词及备份账号信息，另有本地备份与恢复 |
-| **独立 Android 包名** | Android 上与官方版并存安装 |
+| **独立应用身份** | 独立包名、应用名、Windows 可执行文件与数据目录，可与官方版及 Kazumi Plus 并存安装 |
 
 规则仓库的镜像改写只作用于两个内置仓库，第三方仓库按其配置地址访问。
 GitCode 只镜像官方仓库，个人仓库在该选项下回退到 gh-proxy。
@@ -66,12 +66,12 @@ GitCode 只镜像官方仓库，个人仓库在该选项下回退到 gh-proxy。
 
 ## 安装
 
-从本仓库的 [Releases](https://github.com/AzlmZ-del/Kazumi-Plus/releases) 下载，按设备选择：
+从本仓库的 [Releases](https://github.com/alphaches/Kazumi-Timeline/releases) 下载，按设备选择：
 
 | 平台 | 安装包 | 使用方式 |
 |---|---|---|
 | Android | **arm64-v8a APK** | 下载后安装；不提供其他 Android 架构的发布包 |
-| Windows x64 | **MSIX / ZIP** | MSIX 安装使用；ZIP 需完整解压后运行 `KazumiPlus.exe`，保留同目录的依赖与资源 |
+| Windows x64 | **MSIX / ZIP** | MSIX 安装使用；ZIP 需完整解压后运行 `KazumiTimeline.exe`，保留同目录的依赖与资源 |
 
 **设置 → 关于 → 检查更新** 读取本仓库的最新 Release，可下载安装包。
 Android 会调用系统安装器，Windows MSIX 会打开安装包；ZIP 需退出应用后手动解压替换。

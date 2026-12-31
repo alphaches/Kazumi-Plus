@@ -329,7 +329,7 @@ class AutoUpdater {
                 children: [
                   LinearProgressIndicator(),
                   SizedBox(height: 12),
-                  Text('正在解压更新包，完成后 Kazumi Plus 将重新启动。'),
+                  Text('正在解压更新包，完成后 Kazumi Timeline 将重新启动。'),
                 ],
               ),
             ),
@@ -380,7 +380,7 @@ class AutoUpdater {
         : null;
     final hint = switch ((isZip, portableDir)) {
       (false, _) => '安装过程中应用将会退出',
-      (true, null) => '请将压缩包解压到便携版目录，然后运行其中的 KazumiPlus.exe。',
+      (true, null) => '请将压缩包解压到便携版目录，然后运行其中的 KazumiTimeline.exe。',
       _ => '打开压缩包后，应用将退出。请将压缩包内的全部文件解压并覆盖到下方目录，再用原快捷方式启动。',
     };
     KazumiDialog.show(
