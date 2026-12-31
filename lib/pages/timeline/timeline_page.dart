@@ -303,10 +303,6 @@ class _TimelinePageState extends State<TimelinePage> {
               appBar: SysAppBar(
                 needTopOffset: false,
                 toolbarHeight: 72,
-                notificationPredicate: narrowPortrait
-                    ? (notification) =>
-                          notification.metrics.axis == Axis.vertical
-                    : defaultScrollNotificationPredicate,
                 title: narrowPortrait
                     ? _buildSeasonPicker(
                         context,
@@ -332,15 +328,14 @@ class _TimelinePageState extends State<TimelinePage> {
                     ),
                   ),
                 ],
-                bottom: narrowPortrait
-                    ? PreferredSize(
-                        preferredSize: Size.fromHeight(weekHeight),
-                        child: weekSelector,
-                      )
-                    : null,
               ),
               body: narrowPortrait
-                  ? content
+                  ? Column(
+                      children: [
+                        weekSelector,
+                        Expanded(child: content),
+                      ],
+                    )
                   : NestedScrollView(
                       key: ObjectKey(_dayOffsets),
                       // 保持外层视口夹紧、不拉伸，让星期栏固定。
@@ -428,7 +423,6 @@ class _TimelinePageState extends State<TimelinePage> {
   Widget _buildSeasonPicker(
     BuildContext context, {
     required bool loading,
-    bool compact = false,
     bool inAppBar = false,
   }) {
     final theme = Theme.of(context);
