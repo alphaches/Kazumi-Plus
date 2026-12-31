@@ -137,15 +137,19 @@ void main() {
     test('按本地日期串出当天平台，并带上多平台计数', () {
       final service = _service();
       service.debugLoadSnapshot(_realWorldSnapshot());
-      // November 16, 2026 is Monday; this site groups airings by UTC+8 dates.
+      // November 16, 2026 is Monday; platform slots are bucketed by local date.
       final week = service.buildWeek(DateTime(2026, 11, 16));
       final days = week[646154];
       expect(days, isNotNull);
-      final wednesday = days![localDateKey(DateTime(2026, 11, 18))];
+      // 平台时刻按本地时区落到对应日期，期望值也由本地时区推导，避免依赖运行机器时区。
+      final localSlot = DateTime.utc(2026, 11, 18, 13).toLocal();
+      final wednesday = days![localDateKey(localSlot)];
       expect(wednesday, isNotNull);
       expect(wednesday!.platforms.length, 3);
       expect(wednesday.platforms.first.name, 'dアニメストア');
-      expect(wednesday.platforms.first.time, '21:00');
+      final hh = localSlot.hour.toString().padLeft(2, '0');
+      final mm = localSlot.minute.toString().padLeft(2, '0');
+      expect(wednesday.platforms.first.time, '$hh:$mm');
       // Platforms with an entry but no broadcast time are excluded from the schedule.
       expect(
         wednesday.platforms.map((platform) => platform.name),
@@ -157,9 +161,19 @@ void main() {
       final service = _service();
       service.debugLoadSnapshot(_nextDaySnapshot());
       final week = service.buildWeek(DateTime(2026, 11, 16));
-      final monday = week[900001]![localDateKey(DateTime(2026, 11, 16))];
+      // 用本地时区推导放送日与平台时刻，避免测试结果随运行机器时区变化。
+      final episodeLocal = DateTime.utc(2026, 11, 16, 15).toLocal();
+      final platformLocal = DateTime.utc(2026, 11, 16, 16, 5).toLocal();
+      final monday = week[900001]![localDateKey(episodeLocal)];
+      expect(monday, isNotNull);
       expect(monday!.platforms.length, 1);
-      expect(monday.platforms.first.time, '次日 00:05');
+      final hh = platformLocal.hour.toString().padLeft(2, '0');
+      final mm = platformLocal.minute.toString().padLeft(2, '0');
+      final nextDay = localDateKey(platformLocal) != localDateKey(episodeLocal);
+      expect(
+        monday.platforms.first.time,
+        nextDay ? '次日 $hh:$mm' : '$hh:$mm',
+      );
     });
 
     test('本地周一零点的循环档期不会从本周漏掉', () {

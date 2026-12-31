@@ -96,6 +96,8 @@ class WebViewVideoSourceService implements IVideoSourceService {
             (_) => throw const VideoSourceCancelledException(),
           ),
         ]),
+        // 无法强制直连时退回该平台原本的出口（使用注入的 resolver，避免测试依赖 Hive 设置）。
+        fallback: _resolver.defaultRoute,
       );
       request.throwIfNotCurrent(_activeRequest);
       lease = await _acquireLease(route, cancelled: request.cancelled);

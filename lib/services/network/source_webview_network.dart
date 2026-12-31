@@ -87,8 +87,9 @@ class SourceWebviewNetwork {
   static Future<SourceProxyLease> acquire(
     SourceNetworkRoute route, {
     Future<void>? cancelled,
+    SourceNetworkRoute Function(Uri? target)? fallback,
   }) async {
-    final deliverable = adaptRoute(route);
+    final deliverable = adaptRoute(route, fallback: fallback);
     if (!Platform.isAndroid) {
       return SourceProxyLease(() async {});
     }

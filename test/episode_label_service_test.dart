@@ -397,7 +397,9 @@ void main() {
     });
 
     test('UTC 日未命中时回退 +9 / +8 小时', () {
-      final airTime = DateTime(2026, 11, 18, 1, 29).toUtc();
+      // 固定为 UTC 时刻，避免测试结果随运行机器的本地时区变化。
+      // UTC 日期为 11-17，+9 / +8 小时后落到 11-18。
+      final airTime = DateTime.utc(2026, 11, 17, 17, 29);
       expect(
         EpisodeLabelService.labelFor(const {
           '2026-11-19': '第 8 话 · 别的一天',
@@ -411,7 +413,9 @@ void main() {
         '第 21 话 · 龟裂',
       );
       expect(
-        EpisodeLabelService.labelFor(labels, airTime),
+        EpisodeLabelService.labelFor(const {
+          '2026-11-18': '第 7 话 · 秘密兵器を作ってみた！',
+        }, airTime),
         '第 7 话 · 秘密兵器を作ってみた！',
       );
     });

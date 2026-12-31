@@ -143,6 +143,8 @@ class CaptchaVerificationService {
             (_) => throw const SourceProxyLeaseCancelled(),
           ),
         ]),
+        // 无法强制直连时退回该平台原本的出口（使用注入的 resolver，避免测试依赖 Hive 设置）。
+        fallback: _resolver.defaultRoute,
       );
       _lease = await _acquireLease(route, cancelled: _cancelled.future);
       if (_disposed || _cancelled.isCompleted) {
