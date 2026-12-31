@@ -170,11 +170,13 @@ void main() {
     tester,
   ) async {
     final fixture = _Fixture();
-    fixture.calendar = (_) async => fixture.days([1, 2]);
+    final response = Completer<List<List<BangumiItem>>>();
+    fixture.calendar = (_) => response.future;
     await _mount(tester, fixture);
 
     expect(find.byType(LoadingIndicator), findsOneWidget);
     expect(find.text('番剧1'), findsNothing);
+    response.complete(fixture.days([1, 2]));
     await tester.pumpAndSettle();
 
     expect(find.byType(LoadingIndicator), findsNothing);
