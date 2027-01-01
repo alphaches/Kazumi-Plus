@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kazumi/services/network/source_proxy_lease.dart';
@@ -141,6 +142,13 @@ class _CaptchaView extends CaptchaWebviewController<Object> {
   }
 }
 
+/// 当前测试进程所在平台能否真正兑现规则直连。
+///
+/// Linux / macOS 的 WebView 无法强制 DIRECT，[SourceWebviewNetwork.adaptRoute]
+/// 会把 direct 降级为平台默认出口，这里必须用同一套口径来构造期望值，
+/// 否则测试结果会随运行机器的平台变化。
+final bool _forcedDirectSupported = Platform.isAndroid || Platform.isWindows;
+
 SourceNetworkResolver _resolver() => SourceNetworkResolver(
   isAndroid: false,
   isVpnActive: () async => false,
@@ -237,15 +245,24 @@ void main() {
         useLegacyParser: false,
         directConnection: true,
       );
-      final expectation = expectLater(
-        resolving,
-        throwsA(isA<VideoSourceCancelledException>()),
-      );
-      await Future<void>.delayed(Duration.zero);
-      service.cancel();
-      await expectation;
-      expect(created, 0);
-      expect(events, ['apply:system']);
+      // 无法强制直连的平台会把 direct 降级成 system，此时租约与已持有的
+      // system 相同，请求会直接复用而不会被排队取消。
+      if (_forcedDirectSupported) {
+        final expectation = expectLater(
+          resolving,
+          throwsA(isA<VideoSourceCancelledException>()),
+        );
+        await Future<void>.delayed(Duration.zero);
+        service.cancel();
+        await expectation;
+        expect(created, 0);
+        expect(events, ['apply:direct']);
+      } else {
+        final source = await resolving;
+        expect(source.url, 'https://media.example/video.m3u8');
+        expect(created, 1);
+        expect(events, ['apply:system', 'init:system:', 'load', 'unload']);
+      }
       await active.release();
       await service.dispose();
     },
@@ -382,10 +399,13 @@ void main() {
       await resolve();
       await resolve();
       expect(created, 1);
+      // 支持强制直连时，direct 与 system 是两条不同的路由，会重建页面；
+      // 不支持时 direct 被降级成 system，与缓存路由一致，不会重建。
+      final routeChanges = _forcedDirectSupported ? 1 : 0;
       await resolve(direct: true);
       await resolve(direct: true, ua: 'b');
       await resolve(direct: true, ua: 'b', legacy: true);
-      expect(created, 4);
+      expect(created, 1 + routeChanges + 2);
       await service.dispose();
       await expectLater(
         resolve(),
@@ -412,8 +432,12 @@ void main() {
         service.loadForCaptcha('https://source.example/search', '//img'),
       ]);
       expect(view.initializations, 1);
-      expect(events.where((event) => event == 'apply:direct'), hasLength(1));
-      expect(events, contains('captcha:init:direct:rule-agent'));
+      final expectedRoute = _forcedDirectSupported ? 'direct' : 'system';
+      expect(
+        events.where((event) => event == 'apply:$expectedRoute'),
+        hasLength(1),
+      );
+      expect(events, contains('captcha:init:$expectedRoute:rule-agent'));
       expect(events, isNot(contains('restore')));
       await service.dispose();
       expect(events.sublist(events.length - 3), [
@@ -446,16 +470,31 @@ void main() {
         'https://source.example/search',
         '//img',
       );
-      final expectation = expectLater(
-        loading,
-        throwsA(isA<SourceProxyLeaseCancelled>()),
-      );
-      await Future<void>.delayed(Duration.zero);
-      await service.cancelAndSave('example');
-      await expectation;
-      await service.dispose();
-      expect(created, 0);
-      expect(events, ['apply:system']);
+      if (_forcedDirectSupported) {
+        final expectation = expectLater(
+          loading,
+          throwsA(isA<SourceProxyLeaseCancelled>()),
+        );
+        await Future<void>.delayed(Duration.zero);
+        await service.cancelAndSave('example');
+        await expectation;
+        await service.dispose();
+        expect(created, 0);
+        expect(events, ['apply:direct']);
+      } else {
+        // 降级成 system 后与已持有的租约同路由，验证码页面会直接复用。
+        await loading;
+        await service.dispose();
+        expect(created, 1);
+        expect(events, [
+          'apply:system',
+          'captcha:init:system:',
+          'captcha:load',
+          'captcha:unload',
+          'captcha:dispose',
+          'restore',
+        ]);
+      }
       await active.release();
     },
   );
@@ -512,14 +551,29 @@ void main() {
         return lease;
       });
       await Future<void>.delayed(Duration.zero);
-      expect(acquired, isFalse);
-      await service.dispose();
-      final lease = await next;
-      expect(
-        events.indexOf('captcha:dispose'),
-        lessThan(events.indexOf('restore')),
-      );
-      await lease.release();
+      if (_forcedDirectSupported) {
+        // direct 租约与当前 system 不同，新租约必须排队等待。
+        expect(acquired, isFalse);
+        await service.dispose();
+        final lease = await next;
+        expect(
+          events.indexOf('captcha:dispose'),
+          lessThan(events.indexOf('restore')),
+        );
+        await lease.release();
+      } else {
+        // 无法强制直连时 direct 被降级为 system，与当前租约同路由，
+        // 新租约会立即复用持有者，不会触发排队。
+        expect(acquired, isTrue);
+        final lease = await next;
+        await service.dispose();
+        await lease.release();
+        expect(events, contains('restore'));
+        expect(
+          events.indexOf('captcha:dispose'),
+          lessThan(events.indexOf('restore')),
+        );
+      }
     },
   );
 }
