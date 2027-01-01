@@ -486,13 +486,14 @@ void main() {
         await loading;
         await service.dispose();
         expect(created, 1);
+        // 外部 active 租约仍持有 system，释放验证码租约时 holders 仍为 1，
+        // 不会触发 restore。
         expect(events, [
           'apply:system',
           'captcha:init:system:',
           'captcha:load',
           'captcha:unload',
           'captcha:dispose',
-          'restore',
         ]);
       }
       await active.release();
